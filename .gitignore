@@ -1,0 +1,17 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# LaTeX build files
+*.aux
+*.log
+*.bbl
+*.blg
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*Notes.bib
+
+# raw run data copied from the cluster (regenerate with manuscript/v1/scripts/cluster_collect.sh)
+cluster/

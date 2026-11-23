@@ -1,0 +1,29 @@
+{
+ "dft": {
+  "n": 45,
+  "mae_pct": 5.012190089353301,
+  "median_ae_pct": 3.5605289928789308,
+  "mean_signed_pct": 4.064358704074839,
+  "within5": 31,
+  "within10": 39,
+  "pearson_r": 0.9899530203458425
+ },
+ "alignn_ff": {
+  "n": 351,
+  "mae_pct": 8.191069768565876,
+  "median_ae_pct": 5.834465867964411,
+  "mean_signed_pct": -0.48534468089724025,
+  "within5": 155,
+  "within10": 258,
+  "pearson_r": 0.9224192149850918
+ },
+ "alignn_ff_on_dft_set": {
+  "n": 45,
+  "mae_pct": 4.984141805697557,
+  "median_ae_pct": 3.716904251453268,
+  "mean_signed_pct": -2.9181401797431143,
+  "within5": 29,
+  "within10": 39,
+  "pearson_r": 0.9893679492890627
+ }
+}

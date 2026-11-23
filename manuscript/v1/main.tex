@@ -1,0 +1,615 @@
+% AmorphMat manuscript (target: ACS Materials Letters).
+% Tables are generated from data/; supporting tables S1-S4 at the end.
+% Regenerate tables:  python3 scripts/make_tables.py
+\documentclass[aip,amsmath,amssymb,reprint,nofootinbib]{revtex4-2}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, citecolor=blue, linkcolor=blue, urlcolor=blue}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\input{tables/sciglass_stats.tex}
+
+\begin{document}
+
+\preprint{AIP/123-QED}
+
+\title{AmorphMat: A Large-Scale Amorphous Materials Database with
+Crystal-to-Glass Generative Modeling}
+
+\author{Jaehyung Lee}
+\affiliation{Department of Materials Science and Engineering, Whiting School
+of Engineering, The Johns Hopkins University, Baltimore, MD 21218, USA}
+\author{Kent Zhang}
+\affiliation{Department of Electrical and Computer Engineering, Whiting School
+of Engineering, The Johns Hopkins University, Baltimore, MD 21218, USA}
+\author{Kamal Choudhary}
+\affiliation{Department of Materials Science and Engineering, Whiting School
+of Engineering, The Johns Hopkins University, Baltimore, MD 21218, USA}
+\affiliation{Department of Electrical and Computer Engineering, Whiting School
+of Engineering, The Johns Hopkins University, Baltimore, MD 21218, USA}
+
+\date{\today}
+
+\begin{abstract}
+Amorphous solids are used throughout technology, yet they are almost
+absent from computational materials databases, and the melt-quench
+simulations used to model them are rarely checked against experiment. We
+benchmark a uniform ab initio melt-quench protocol against measured glass
+densities from SciGlass, use it to validate a machine-learned force field,
+and then use the force field to build AmorphMat, a database of 141,803
+amorphous structures derived from JARVIS-DFT and Alexandria crystals.
+Density functional theory (OptB88vdW) reproduces the measured densities of
+\sgN{} glasses with a mean absolute error of \sgMAE\% ($r=0.99$); the
+largest errors occur for open network glasses whose crystals are much
+denser than the glass. ALIGNN-FF reproduces the DFT coordination numbers
+to within 0.2 on average and, for the 169 compositions with at least three
+density measurements, matches experiment with a mean absolute error of
+5.9\%. A diffusion model trained on the database, ALIGNN-CSP, generates an
+amorphous structure from the composition of a crystal in about 50~s on one
+GPU. On 704 held-out compositions its structures reproduce the melt-quench
+pair distribution functions (median cosine similarity 0.95) and, after a
+short relaxation, their energies (median difference $-$4~meV/atom).
+\end{abstract}
+
+\maketitle
+
+% =====================================================================
+\section{Introduction}
+
+Amorphous solids are everywhere in modern technology. Oxide glasses carry
+light in optical fibres and protect display screens, amorphous oxide semiconductors drive the pixels of
+flat-panel displays~\cite{nomura2004igzo}, chalcogenide glasses store data
+in phase-change memory~\cite{wuttig2007pcm}, and amorphous dielectrics,
+coatings and solid electrolytes appear in devices from transistors to
+batteries. In contrast, the large computational databases that now guide
+materials discovery, such as the Materials Project, OQMD, JARVIS-DFT and
+Alexandria~\cite{jain2013mp,saal2013oqmd,choudhary2020jarvis,schmidt2023alexandria},
+are built almost entirely from crystals. The reason is practical. A
+crystal is defined by a small unit cell, whereas an amorphous solid has no
+long-range order~\cite{zachariasen1932}: its structure is a statistical
+ensemble, and it depends on how the material was made.
+
+The standard way to build an amorphous model is to simulate how a glass is
+made: melt a structure and quench it with molecular dynamics. Ab initio
+molecular dynamics (AIMD) gives the most transferable description of the
+bonding, but its cost limits simulations to about a hundred atoms and a
+few picoseconds, which means cooling rates of
+$10^{14}$--$10^{15}$~K/s, many orders of magnitude faster than in the
+laboratory. Properties such as the density depend on the cooling
+rate~\cite{PhysRevB.54.15808,10.1098/rsta.2022.0251}. Despite this cost,
+AIMD amorphous structures have proved useful at scale: Aykol \emph{et al.}
+used them to define a thermodynamic limit for the synthesis of metastable
+polymorphs~\cite{aykol2018amorphous}, and the largest ab initio
+non-crystalline structure database now holds about 5000
+structures~\cite{mpamorph}. Machine-learned interatomic potentials make
+larger cells and slower quenches affordable~\cite{deringer2017carbon}, and
+universal potentials trained across the periodic
+table~\cite{chen2022m3gnet,choudhary2023alignnff,deng2023chgnet} make
+database-scale melt-quench simulations
+possible~\cite{wines2026amorphous}. A recent benchmark, however, found that
+universal potentials transfer poorly to the amorphous
+state~\cite{fragapane2026amorphousmaterialsfrontierchallenge}.
+
+That benchmark, like most others, compares energies, forces and local
+structure with DFT for a few chemistries, usually at a fixed density. This
+leaves a basic question open: does a melt-quench simulation give the right
+glass? Density is the most widely measured property of glasses and the
+quantity a melt-quench simulation followed by relaxation must predict, yet
+it has not been tested systematically against experiment across many glass
+chemistries. The SciGlass database~\cite{sciglass}, a large compilation of
+measured glass properties, makes such a test possible.
+
+A second limitation is cost. Even with a machine-learned potential, every
+amorphous structure requires a full molecular dynamics run. Generative
+models produce crystal structures in seconds by diffusion over lattices and
+atomic positions~\cite{xie2022cdvae,jiao2023diffcsp,zeni2025mattergen},
+but they have been trained on ordered crystals, because no large and
+internally consistent set of amorphous structures existed to train them on.
+
+Here we address both problems (Fig.~\ref{fig:workflow}). First, we compute
+glass densities with a uniform two-step DFT melt-quench protocol for
+SciGlass compositions matched to JARVIS-DFT crystals and compare them with
+experiment. Second, we use the DFT glasses to test ALIGNN-FF, a
+graph-neural-network force field~\cite{choudhary2021alignn,choudhary2023alignnff},
+and test ALIGNN-FF directly against experiment for 351 compositions.
+Third, we use ALIGNN-FF to build AmorphMat, a database of 141,803
+amorphous structures. Finally, we train ALIGNN-CSP, a diffusion model that
+generates an amorphous structure from the composition of a crystal, and
+compare it with a fine-tuned language model. All structures, inputs and
+scripts are released.
+
+% =====================================================================
+\section{Methods}
+
+\paragraph*{Glass selection and experimental reference.}
+SciGlass compositions with a measured density were reduced to integer
+ratios (resolution 1/6) and matched to JARVIS-DFT
+crystals~\cite{choudhary2020jarvis} with the same reduced formula. For
+each composition we used the matching crystal with the lowest formation
+energy and excluded hypothetical cubic perovskite prototypes, which gives
+352 compositions (Table~\ref{tab:funnel}). The experimental reference is
+the median of all SciGlass density entries for a composition, and the
+interquartile range is its uncertainty. For DFT we kept compositions with
+at least three measurements and without Fe, Co, Ni, Mn, Cr or Cu, because
+these runs are not spin-polarised (157 compositions). We report the
+\sgN{} glasses that are complete; they contain 1 to 4 elements (2 elemental,
+23 binary, 15 ternary, 5 quaternary) and cover silicates, borates,
+phosphates, other oxides and chalcogenides. \todo{update counts when the
+remaining DFT runs finish}
+
+\paragraph*{DFT melt-quench.}
+Calculations used VASP~\cite{kresse1996vasp} with PAW
+potentials~\cite{kresse1999paw} and the OptB88vdW
+functional~\cite{klimes2010optb88,klimes2011vdw}, with the plane-wave
+cutoffs and POTCAR choices of JARVIS-DFT. Each JARVIS crystal was repeated
+to at least about 9~\AA{} per side (60--160 atoms) and kept at the crystal
+density. In the first step the cell was melted and quenched at fixed
+volume with a Nos\'e thermostat~\cite{nose1984} at the $\Gamma$ point,
+cooling linearly from 6000~K to 300~K over 2500 steps of 2~fs (5~ps,
+about $1\times10^{15}$~K/s). In the second step the cell shape, volume and
+positions were relaxed (cutoff 1.3 times the largest ENMAX, forces below
+0.01~eV/\AA, at most 300 ionic steps). One structure was computed per
+composition. For a reproduction set of seven systems we also tested a
+third, constant-pressure stage: Langevin NPT at zero pressure for
+3000 steps of 1.5~fs, either at 300~K or cooling from a material-specific
+temperature (1200--3000~K) to 300~K, followed by the same relaxation.
+
+\paragraph*{ALIGNN-FF melt-quench and the AmorphMat database.}
+ALIGNN-FF models trained on MPtrj~\cite{deng2023chgnet},
+MatPES-PBE and MatPES-r$^2$SCAN~\cite{kaplan2025matpes} were run with
+ASE~\cite{larsen2017ase}, using the same starting cells and temperature
+schedule as DFT (Berendsen NVT~\cite{berendsen1984}, time constant 20~fs).
+The quenched cells were relaxed with FIRE~\cite{bitzek2006fire} and a
+variable cell to forces below 0.05~eV/\AA{} (at most 1000 steps). On the
+reproduction set we ran three seeds per system and model, plus a variant
+with a 1~fs time step. \todo{confirm the 1 fs variant description} For
+the SciGlass comparison and the database we used the MatPES-PBE model and
+one seed. The database applies this protocol to JARVIS-DFT crystals and to
+Alexandria crystals on the convex hull~\cite{schmidt2023alexandria},
+skipping cells with more than 400 atoms; OQMD~\cite{saal2013oqmd}
+hull crystals are in progress.
+
+\paragraph*{Structure analysis.}
+For each glass we computed partial pair distribution functions
+$g_{\alpha\beta}(r)$ up to 8~\AA, the total $g(r)$, mean coordination
+numbers and bond-angle distributions. Neighbours are atoms closer than
+1.25 times the sum of their covalent radii; when a glass contains both
+cations and anions (N, O, F, S, Cl, Se, Br, Te, I) only cation--anion
+pairs are counted. Two total $g(r)$ curves are compared with the Wright
+$R$ factor, $R=[\sum(g_1-g_2)^2/\sum g_1^2]^{1/2}$ for $r>1$~\AA.
+
+\paragraph*{Generative models.}
+ALIGNN-CSP is a score-based diffusion model~\cite{song2021sde} from the
+inverse-design module of ALIGNN~\cite{choudhary2021alignn}. It diffuses the
+lattice through a denoising process on its log-symmetric matrix and the
+fractional coordinates through a wrapped-normal score ($\sigma$ from 0.005
+to 0.5) over 1000 steps, with the atom types fixed. The denoiser is an
+ALIGNN network (3 ALIGNN and 3 graph-convolution layers, 256 features,
+12-nearest-neighbour graph; 3.8 million parameters) conditioned on the
+composition and the glass density. Both conditions are dropped at random
+during training (15\% and 10\%), which enables classifier-free
+guidance~\cite{ho2022cfg} at sampling time (scale 2.0) and sampling from
+the composition alone. The model was trained for 200 epochs (batch size
+32, learning rate $10^{-3}$, exponential moving average of the weights) on
+ALIGNN-FF glasses from JARVIS crystals with at most 80 atoms, split by
+material into 13,058 training, 736 validation and 704 test glasses.
+As a baseline we fine-tuned a language model, AmorphGPT, on the same
+split, following AtomGPT~\cite{choudhary2024atomgpt}: Qwen3-4B~\cite{qwen3}
+with low-rank adapters~\cite{hu2022lora}, trained for one epoch to write
+the lattice and fractional coordinates as text given the formula and
+density.
+
+\paragraph*{Evaluation of generated glasses.}
+Each test glass was generated once from its composition and the density
+of its ALIGNN-FF reference. We report the density error, the cosine
+similarity between the radial distribution functions (0--6~\AA) of the
+generated and reference glasses, and the mean coordination number. Two
+baselines calibrate the similarity: a randomly chosen other test glass,
+and random atomic positions in the reference cell. To test whether
+generated glasses are physically sensible, we computed their ALIGNN-FF
+(MatPES-PBE) energies as generated and after at most 300 FIRE steps with
+a variable cell, relative to the relaxed melt-quench glass with the same
+model. Wall times are medians over the database runs for ALIGNN-FF and
+for an 80-atom glass on one NVIDIA GB10 GPU for ALIGNN-CSP.
+
+% =====================================================================
+\section{Results and Discussion}
+
+\paragraph*{Ab initio melt-quench against experiment.}
+We first tested the two-step DFT protocol on seven systems with
+established amorphous models (Table~\ref{tab:repro}). The density of
+amorphous Si is 2\% below experiment and that of SiC falls within the
+range reported for deposited films; AlN is about 3\% above the top of its
+film range. The two classic network glasses are too dense: SiO$_2$ by
+12\% (2.47 vs 2.20~g/cm$^3$) and B$_2$O$_3$ by 22\% (2.23 vs
+1.83~g/cm$^3$). Both start from crystals that are much denser than the
+glass, by 18\% and 40\%. An extra constant-pressure stage does not fix
+this. At 300~K it changes the relaxed densities by at most 2.3\%; an
+anneal leaves SiO$_2$ unchanged (2.470~g/cm$^3$), lowers B$_2$O$_3$ only to
+2.12~g/cm$^3$ (+16\%), and makes Si and AlN denser. We therefore kept the
+simpler two-step protocol.
+
+Across the \sgN{} SciGlass glasses (Fig.~\ref{fig:parity}a and
+Table~\ref{tab:sciglass}) the DFT densities follow experiment closely: the
+mean absolute error is \sgMAE\%, the median absolute error \sgMedAE\%, and
+\sgWithinFive{} of \sgN{} glasses fall within $\pm$5\% ($r=0.99$). The
+errors are not random. \sgNOver{} of the \sgN{} glasses come out denser than
+experiment (mean signed error +\sgMeanSigned\%), and the median error is
+between +2.6\% and +4.2\% for every oxide family and for the chalcogenides
+(Fig.~\ref{fig:parity}c). A small part of this bias is expected, since
+the structures are relaxed at 0~K while the measurements are made at room
+temperature. The largest errors, however, have a clearer cause. Three of
+the five worst cases, B$_2$O$_3$ (+22\%), Na$_2$Si$_3$O$_7$ (+20\%) and
+B$_2$S$_3$ (+16\%), start from JARVIS crystals that are 40\%, 33\% and
+28\% denser than the glass, and the melt-quench lowers their density
+by only 9--13\%. A 5~ps quench at fixed volume followed by a local relaxation
+cannot open up a dense network, and the NPT tests above show that a short
+anneal does not either. Users of melt-quench databases should therefore
+treat glasses derived from much denser crystals with caution. Two further
+limitations apply: \sgNCapped{} of the relaxations stopped at the 300-step
+limit, and several of the large errors occur in the smallest cells
+(60 atoms), so finite-size effects cannot be ruled out. \todo{check that
+the capped relaxations had converged in density; size test on
+As$_2$Se$_3$}
+
+\begin{figure*}[t]
+\includegraphics[width=\textwidth]{figures/fig1_workflow.pdf}
+\caption{\label{fig:workflow}The AmorphMat workflow. SciGlass compositions
+with measured densities are matched to JARVIS-DFT crystals (352
+compositions). A DFT (OptB88vdW) melt-quench (6000~K $\rightarrow$ 300~K in
+5~ps, then relaxation) of 45 of them benchmarks the protocol against
+experiment (density MAE 5.0\%). The same protocol with ALIGNN-FF
+(MatPES-PBE) reproduces the DFT glasses and is applied to 141,803 crystals
+to build the database. ALIGNN-CSP, a diffusion model trained on the
+ALIGNN-FF glasses, generates an amorphous structure from a crystal's
+composition in $\sim$50~s on one GPU; ``RDF cos'' is the median
+pair-distribution similarity to the ALIGNN-FF glass on 704 held-out
+compositions. Bottom: crystalline Al$_2$O$_3$ (JVASP-32) and an
+Al$_{32}$O$_{48}$ glass generated from its composition alone.}
+\end{figure*}
+
+\paragraph*{ALIGNN-FF reproduces the DFT glasses.}
+On the reproduction set, all three ALIGNN-FF models reproduce the DFT
+densities to 2--3\% and the mean coordination numbers to about 0.1
+(Table~\ref{tab:alignnff}). These differences are comparable with the
+seed-to-seed scatter of 0.04--0.06~g/cm$^3$, and MatPES-PBE gives the
+smallest coordination error (0.07), so we used it for everything that
+follows.
+
+The 45 SciGlass glasses computed with both methods give a more demanding
+test of the same model (Fig.~\ref{fig:structure}). The partial pair
+distribution functions of the silicate, borate and phosphate glasses
+nearly coincide with DFT in the positions and widths of the first two
+shells (Fig.~\ref{fig:structure}a). The bond-angle distribution of
+CaSiO$_3$ is reproduced closely, while that of As$_2$S$_3$ is broader in
+ALIGNN-FF (Fig.~\ref{fig:structure}d). Over 113 species the mean absolute difference
+in coordination number is 0.19 (Fig.~\ref{fig:structure}b). The median
+$R$ factor between the ALIGNN-FF and DFT total $g(r)$ is 0.17, compared
+with 0.51 between the starting crystal and the DFT glass
+(Fig.~\ref{fig:structure}c), so the force field reproduces the amorphous
+structure rather than remembering the crystal. The exceptions are As-rich
+selenides and tellurides. In As$_2$Se$_3$ and As$_2$Te$_3$, ALIGNN-FF
+under-coordinates As (2.1 and 1.9 neighbours compared with 2.7 and 2.8 in
+DFT), and the largest coordination differences reach about 1.
+
+The densities differ more than the structures. On the same 45
+compositions, the ALIGNN-FF glasses are a median 6.4\% less dense than the
+DFT glasses. The gap is largest for chalcogenides ($-$8.4\%) and smallest
+for borates and silicates ($-$3.6\% and $-$4.8\%). This pattern is
+consistent with the two reference functionals: MatPES-PBE is trained on
+PBE without a dispersion correction, whereas OptB88vdW includes van der Waals binding,
+which matters most in the soft, partly molecular chalcogenide networks.
+Because DFT overestimates the density and ALIGNN-FF underestimates it, the
+two methods have the same mean absolute error against experiment on this
+set (5.0\%), with opposite signs ($+$4.1\% and $-$2.9\%). The agreement
+of ALIGNN-FF with experiment is therefore partly a cancellation of errors,
+and we validate its structures against DFT and its densities against
+experiment separately.
+
+\paragraph*{ALIGNN-FF across all SciGlass compositions.}
+Over all 351 compositions the ALIGNN-FF densities have a mean absolute
+error of 8.2\%, a median of 5.8\% and almost no bias ($-$0.5\%); 155
+compositions are within $\pm$5\% and 258 within $\pm$10\%
+(Fig.~\ref{fig:parity}b). The quality of the reference data matters as
+much as the model. For the 169 compositions with at least three
+measurements, the same criterion as for DFT, the mean absolute error falls
+to 5.9\% (median 4.7\%), whereas for the 182 compositions with one or two
+measurements it is 10.3\%. The largest outliers are single measurements;
+the worst, Pb$_3$O$_4$ (+164\%), has a reported glass density of
+3.05~g/cm$^3$ against a crystal density of 8.53~g/cm$^3$, which points to
+an error in the reference rather than in the simulation. By family,
+silicate and germanate glasses are unbiased (median $+$1.5\% and
+$+$1.3\%), while chalcogenides ($-$5.0\%), halides ($-$4.3\%) and
+phosphates ($-$3.8\%) are too light (Fig.~\ref{fig:parity}c), in line with
+the missing dispersion discussed above.
+
+\begin{figure*}[t]
+\includegraphics[width=\textwidth]{figures/parity_density.pdf}
+\caption{\label{fig:parity}Glass density from melt-quench and relaxation
+against the SciGlass median. (a) DFT (OptB88vdW), 45 glasses. (b) ALIGNN-FF
+(MatPES-PBE), 351 SciGlass compositions. Line: $y=x$; shaded band:
+$\pm$10\%; horizontal bars: interquartile range of the experimental
+measurements; MAE: mean absolute percentage error; $r$: Pearson correlation.
+(c) Signed density error by glass family (oxides grouped by network former;
+chalcogenides contain S, Se or Te and no O). Black bars: medians; numbers
+below the axis: glasses per family for DFT / ALIGNN-FF. One ALIGNN-FF point
+outside the axis range (Pb$_3$O$_4$, +164\%, a single SciGlass measurement)
+is drawn at the edge.}
+\end{figure*}
+
+\begin{figure*}[t]
+\includegraphics[width=\textwidth]{figures/fig3_structure.pdf}
+\caption{\label{fig:structure}Local structure of the DFT and ALIGNN-FF
+glasses for the 45 SciGlass compositions computed with both methods.
+(a) Partial pair distribution functions $g_{\alpha\beta}(r)$ of the
+network cation--anion pair (top) and the anion--anion pair (bottom) for a
+silicate, a borate, a phosphate and a chalcogenide glass, each scaled to the
+DFT first-peak height. Blue: DFT; orange dashed: ALIGNN-FF; grey: starting
+crystal. (b) Mean coordination number of each species in the ALIGNN-FF
+glass against the DFT glass (113 species; neighbours within 1.25$\times$
+the sum of covalent radii, cation--anion pairs only). Line: $y=x$.
+(c) $R$ factor between the total $g(r)$ of the DFT glass and that of the
+ALIGNN-FF glass or of the starting crystal; black bars: medians (0.17 and
+0.51). (d) Bond-angle distributions (angles between bonded neighbours at
+each atom) for CaSiO$_3$ and As$_2$S$_3$.}
+\end{figure*}
+
+\paragraph*{The AmorphMat database.}
+With the protocol validated, we applied it at scale. AmorphMat currently
+contains 141,803 glasses: 91,108 derived from JARVIS-DFT crystals and
+50,695 from Alexandria crystals on the convex hull
+(Fig.~\ref{fig:database}). The glasses contain 89 elements; oxygen is the
+most common (31,048 glasses), followed by Li, S, F, Si and Ba
+(Fig.~\ref{fig:database}a). Most glasses are ternary (60\%), and 21\% have
+four or more elements (Fig.~\ref{fig:database}b). The median cell
+contains 96 atoms (Fig.~\ref{fig:database}e). Amorphization lowers the
+density in 90\% of the cases, with a median change of $-$5.8\%
+(Fig.~\ref{fig:database}c,d), the usual sign for real glasses. The
+remaining 10\%, which become denser than their parent crystal, should be
+screened before use. A glass costs a median of 36~min on a GPU shared by
+up to 18 runs, or 1.5~h on one CPU worker. Every structure in AmorphMat
+inherits the limitations established above: a single seed, a quench rate
+of about $10^{15}$~K/s, a few-percent density bias from the MatPES-PBE
+reference, and larger errors for glasses derived from much denser
+crystals. We therefore see the database as a large, internally consistent
+set of starting structures and training data, rather than as a set of
+converged glass structures for each composition.
+
+\begin{figure*}[t]
+\includegraphics[width=\textwidth]{figures/fig4_database.pdf}
+\caption{\label{fig:database}The AmorphMat database: 141,803 ALIGNN-FF
+(MatPES-PBE) melt-quench glasses made from 91,108 JARVIS-DFT and 50,695
+Alexandria convex-hull crystals. (a) Number of glasses containing each
+element (89 elements, log colour scale; light grey: absent). (b) Number of
+elements per glass, by parent database. (c) Relaxed glass density against
+parent-crystal density (hexagonal bins, log count); line: $y=x$.
+(d) Relative density change on amorphization; solid line: no change; dashed
+line: median ($-$5.8\%). (e) Atoms per simulation cell.}
+\end{figure*}
+
+\paragraph*{Generating glasses from crystals.}
+AmorphMat is large and uniform enough to train a generative model. We
+trained ALIGNN-CSP on 13,058 ALIGNN-FF glasses and tested it on 704
+compositions it had not seen (Fig.~\ref{fig:generative}). When asked for
+the density of the reference glass, it reaches it with a median error of
+2.8\%; 71\% of the glasses are within $\pm$5\% and 89\% within
+$\pm$10\% ($r=0.995$; Fig.~\ref{fig:generative}a). The mean error is
+dominated by a handful of misses on unusual references; the largest is HS,
+whose reference glass has a density of only 0.01~g/cm$^3$ (excluding the
+seven worst cases, the mean error is 4.2\%). The generated structures reproduce the
+reference pair distribution functions with a median cosine similarity of
+0.95 (Fig.~\ref{fig:generative}b). To put this number in context, a
+randomly chosen other test glass scores 0.63 and random atomic positions in
+the correct cell score 0.53, so the metric leaves room for distinctions
+and the model sits well above both baselines. The fine-tuned language
+model AmorphGPT scores 0.20, below even random positions: only 65\% of its
+outputs have the requested composition, and 14\% contain atoms closer than
+1~\AA, compared with 1.4\% for ALIGNN-CSP. Mean coordination numbers agree
+with the references to 0.46 on average (median 0.28;
+Fig.~\ref{fig:generative}c). The largest deviations are a few
+double perovskites, such as Sr$_2$TiMoO$_6$, whose generated cations are
+undercoordinated (about 7.5 instead of 11.6), and one CaSnO glass that
+collapsed into an overdense cluster.
+
+The most stringent test is the energy, because a structure can look right
+and still be strained. As generated, the glasses lie a median 17~meV/atom
+above the relaxed melt-quench glass in ALIGNN-FF energy. After a short
+relaxation (at most 300 FIRE steps, 497 of 704 converged), the median
+difference is $-$4~meV/atom, 85\% lie within $\pm$50~meV/atom, and 59\% are
+lower in energy than the melt-quench glass (Fig.~\ref{fig:generative}d).
+The generated glasses are therefore not distorted copies of the training
+structures but relax into minima as deep as those reached by a
+$10^{15}$~K/s quench. A lower energy here does not mean a better glass;
+it means that the generated structures are as relaxed as the melt-quench
+references within the same force field.
+
+\begin{figure*}[t]
+\includegraphics[width=\textwidth]{figures/fig5_generative.pdf}
+\caption{\label{fig:generative}ALIGNN-CSP on the 704 held-out test glasses,
+each sampled once with its composition and the density of the ALIGNN-FF
+reference glass as conditions (1000 steps, guidance 2.0). (a) Generated
+against target density; shaded band: $\pm$10\%. (b) Cosine similarity
+between the radial distribution functions (0--6~\AA) of the generated and
+the reference glass, for ALIGNN-CSP, the AmorphGPT language model (glasses
+with the correct composition), a randomly chosen other test glass, and
+random atom positions in the reference cell; medians in the legend.
+(c) Mean coordination number per glass (neighbours within 1.25$\times$ the
+sum of covalent radii; cation--anion pairs only when the glass has both); one
+off-scale point, a collapsed CaSnO glass with 41.9, is not shown).
+(d) ALIGNN-FF (MatPES-PBE) energy of the generated glass relative to the
+relaxed melt-quench glass, as generated (outline) and after a FIRE
+relaxation of at most 300 steps (filled); values outside the axis range
+are drawn in the end bins; medians in the legend.}
+\end{figure*}
+
+In practice the model is most useful without a density target, starting
+from a crystal (Fig.~\ref{fig:showcase}). Given only the composition, it
+chooses the density itself. For four JARVIS crystals, Al$_2$O$_3$, SiO$_2$,
+As$_2$Se$_3$ and Na$_2$Si$_2$O$_5$ (SiO$_2$ is in the training set, the
+other three are not), we sampled 16 glasses each. The median generated
+densities are 3.05~g/cm$^3$ for Al$_2$O$_3$ (crystal 3.88), 2.55 for
+SiO$_2$ (experiment 2.20), 4.26 for As$_2$Se$_3$ (experiment 4.60) and
+2.42 for Na$_2$Si$_2$O$_5$ (experiment 2.49). The errors follow those of
+the training data: the 16\% overestimate for SiO$_2$ is close to the
+DFT and ALIGNN-FF melt-quench results ($+$12\%), and the 7\% underestimate for
+As$_2$Se$_3$ is in line with the ALIGNN-FF underestimate for this glass
+($-$12\%). One of the 64 samples
+(As$_2$Se$_3$, 0.51~g/cm$^3$) failed outright. A glass takes about 50~s on
+one GPU, roughly 40 times faster than an ALIGNN-FF melt-quench on a shared
+GPU and 110 times faster than on one CPU worker
+(Fig.~\ref{fig:showcase}c). In the current implementation the cost per
+structure does not fall with batch size, so fewer diffusion steps and
+batched graph construction are the obvious next steps for speed.
+
+The generative model has clear limits. It reproduces ALIGNN-FF
+melt-quench glasses and so inherits their errors; it is validated against
+those glasses, not against experiment; it handles cells of up to 80 atoms;
+and the number of atoms is fixed by the composition and cell size chosen
+by the user.
+
+\begin{figure*}[t]
+\includegraphics[width=\textwidth]{figures/fig6_showcase.pdf}
+\caption{\label{fig:showcase}Crystal-to-glass generation for four
+JARVIS-DFT crystals; Al$_2$O$_3$, As$_2$Se$_3$ and Na$_2$Si$_2$O$_5$ are
+not in the training set, SiO$_2$ (JVASP-41) is. (a) Crystal (top) and the
+generated glass (bottom), sampled from the composition alone (no density
+target). For each composition 16 glasses were sampled; the one shown has
+no interatomic distance below 1.4~\AA{} and the density closest to
+experiment (closest to the sample median for Al$_2$O$_3$, which has no
+SciGlass value). (b) Densities of the generated glasses (one As$_2$Se$_3$
+sample with an unphysical density of 0.51~g/cm$^3$ is omitted), the
+glass shown in (a), the crystal and the SciGlass median. (c) Median wall
+time per glass: ALIGNN-FF melt-quench and relaxation in the database runs,
+on one CPU worker or on a GPU shared by up to 18 concurrent runs, and
+ALIGNN-CSP sampling of an 80-atom glass (1000 steps) on one NVIDIA GB10 GPU.
+Batching does not reduce the time per structure (51.5~s per structure for a
+batch of 64).}
+\end{figure*}
+
+\paragraph*{Outlook.}
+The density benchmark identifies where the protocol needs to improve:
+glasses whose crystals are much denser than the glass, and chalcogenides
+modelled with a force field without dispersion. Both point to longer,
+constant-pressure quenches with machine-learned potentials, which AmorphMat
+and ALIGNN-CSP make affordable to run at scale. A natural next target is
+the glass transition temperature. SciGlass reports $T_g$ for 44 of the
+\sgN{} DFT glasses (Table~\ref{tab:sciglass}), but our 5~ps quenches are
+too fast to locate $T_g$ directly. Slower ALIGNN-FF quenches, or
+descriptors of the glass structure such as constraint
+counting~\cite{phillips1979,thorpe1983} combined with composition-based
+models~\cite{cassar2023glassnet}, are possible routes.
+
+% =====================================================================
+\section{Conclusions}
+
+We have tested a uniform melt-quench protocol against experiment and used
+it to build and learn from a large amorphous database. Ab initio
+melt-quench and relaxation reproduces measured glass densities to about
+5\% across \sgN{} glasses, with a small, systematic overestimate and larger
+errors for network glasses that start from much denser crystals. ALIGNN-FF
+reproduces the DFT glass structures and, where the experimental reference
+is reliable, the measured densities to about 6\%. On this basis we built
+AmorphMat, a database of 141,803 amorphous structures, and trained
+ALIGNN-CSP, which turns the composition of a crystal into a relaxed-quality
+amorphous structure in under a minute. Together these provide reference
+structures, training data and a fast generator for amorphous materials,
+along with a clear account of where they can and cannot be trusted.
+
+\section*{Supporting Information}
+Selection of SciGlass compositions (Table~\ref{tab:funnel}); densities of
+the reproduction set (Table~\ref{tab:repro}); DFT glass densities compared
+with SciGlass (Table~\ref{tab:sciglass}); ALIGNN-FF models against the DFT
+glasses (Table~\ref{tab:alignnff}).
+
+\section*{Data availability}
+Relaxed glass structures (\texttt{data/structures/}), input templates
+(\texttt{data/inputs/}), density tables (\texttt{data/*.csv}) and scripts
+(\texttt{scripts/}) accompany this manuscript. \todo{Figshare/JARVIS link}
+
+\section*{Competing interests}
+The authors declare no competing interests.
+
+
+
+% ---- Supporting tables (move to the SI file for submission) ----
+\appendix
+\setcounter{table}{0}
+\renewcommand{\thetable}{S\arabic{table}}
+\section*{Supporting tables}
+
+\begin{table}[h]
+\caption{\label{tab:funnel}Selection of SciGlass compositions.}
+\begin{ruledtabular}
+\begin{tabular}{lccc}
+Stage & 1--2 el. & 3--4 el. & Total \\
+\hline
+Matched to a JARVIS-DFT crystal & 66 & 286 & 352 \\
+$\geq$3 density measurements & 33 & 137 & 170 \\
+No magnetic transition metal & 33 & 124 & 157 \\
+DFT glasses completed (this work) & 25 & 20 & 45 \\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+\begin{table*}
+\caption{\label{tab:repro}Densities (g/cm$^3$) of the reproduction set.
+$\rho_\mathrm{cryst}$: starting crystal. DFT: two-step protocol, and with an
+extra NPT stage at 300~K (rt) or annealed (anneal). ALIGNN-FF (MPtrj): mean
+$\pm$ standard deviation over 3 seeds. ``--'': pending or not available.}
+\begin{ruledtabular}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lcccccccccc}
+ & & & & \multicolumn{3}{c}{DFT (OptB88vdW)} & \multicolumn{3}{c}{ALIGNN-FF (MPtrj)} & \\
+\cline{5-7}\cline{8-10}
+Material & JVASP & $N$ & $\rho_\mathrm{cryst}$ & two-step & NPT rt & NPT anneal & two-step & NPT rt & NPT anneal & Exp. \\
+\hline
+\input{tables/tab_repro.tex}
+\end{tabular}
+\end{adjustbox}
+\end{ruledtabular}
+\footnotesize{$^a$Range for deposited films. \todo{references for
+experimental densities}}
+\end{table*}
+
+\begin{table*}
+\caption{\label{tab:sciglass}DFT glass densities (g/cm$^3$) compared with
+SciGlass. $\rho_\mathrm{cryst}$: starting crystal; Exp.: median (interquartile
+range) of $n$ measurements; Err.: (DFT/Exp.$-1$)$\times100$.
+$T_g$: median experimental glass transition temperature from SciGlass (K).
+$^\dagger$Relaxation reached the 300-step limit. Sorted by $|$Err.$|$.}
+\begin{ruledtabular}
+\begin{tabular}{lcccccccc}
+Glass & JVASP & $N$ & $\rho_\mathrm{cryst}$ & $\rho_\mathrm{DFT}$ & $\rho_\mathrm{exp}$ & $n$ & Err. (\%) & $T_g$ (K) \\
+\hline
+\input{tables/tab_sciglass.tex}
+\end{tabular}
+\end{ruledtabular}
+\end{table*}
+
+\begin{table}
+\caption{\label{tab:alignnff}ALIGNN-FF melt-quench against the DFT glasses
+of the reproduction set (6 systems $\times$ 3 seeds). RDF: RMS difference of
+the total $g(r)$; $|\Delta\rho|$: mean absolute density difference;
+$|\Delta\mathrm{CN}|$: mean absolute coordination difference; $\sigma$: mean
+seed-to-seed standard deviation of density (g/cm$^3$).}
+\begin{ruledtabular}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{llccccc}
+Model & Schedule & Runs & RDF & $|\Delta\rho|$ (\%) & $|\Delta\mathrm{CN}|$ & $\sigma$ \\
+\hline
+\input{tables/tab_alignnff_models.tex}
+\end{tabular}
+\end{adjustbox}
+\end{ruledtabular}
+\end{table}
+
+\bibliography{main}
+
+\end{document}
