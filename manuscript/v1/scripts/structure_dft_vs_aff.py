@@ -5,9 +5,10 @@ For every composition with both a relaxed DFT glass
 (alignn_ff_sciglass/matpes_pbe/<id>_s0/POSCAR_relaxed), and for the
 starting crystal supercell (sciglass/runs/<id>/POSCAR), computes:
   - partial pair distribution functions g_ab(r), 0-8 A
-  - mean coordination number of each species: neighbours within 1.25 x
+  - mean coordination number of each species: neighbors within 1.25 x
     the sum of covalent radii, counting only cation-anion pairs when the
-    glass has both (anions: N O F S Cl Se Br Te I)
+    glass has both (anions: N O F S Cl Se Br I, and Te unless the glass
+    contains O or F, where Te is a cation)
   - bond-angle distribution (angles at each atom between neighbours)
   - total-RDF similarity to the DFT glass (cosine, Wright R factor)
 
@@ -34,7 +35,12 @@ ANIONS = {"N", "O", "F", "S", "Cl", "Se", "Br", "Te", "I"}
 
 
 def smooth(y, sigma=0.04):
-    k = np.exp(-0.5 * ((R - R.mean()) / sigma) ** 2)
+    """Gaussian smoothing with an odd-length kernel centered on a bin.
+
+    (An even-length kernel shifts the curve by half a bin, 0.025 A.)"""
+    n = int(np.ceil(4 * sigma / DR))
+    x = np.arange(-n, n + 1) * DR
+    k = np.exp(-0.5 * (x / sigma) ** 2)
     return np.convolve(y, k / k.sum(), mode="same")
 
 
@@ -57,6 +63,8 @@ def analyse(at):
     rc = 1.25 * (covalent_radii[at.numbers[i]] + covalent_radii[at.numbers[j]])
     b = d < rc
     anion = np.isin(sym, list(ANIONS))
+    if np.isin(sym, ["O", "F"]).any():
+        anion &= sym != "Te"  # Te is a cation in tellurites (TeO2, Zn tellurite)
     if anion.any() and not anion.all():
         b &= anion[i] != anion[j]  # cation-anion bonds only
     cnt = np.bincount(i[b], minlength=n)

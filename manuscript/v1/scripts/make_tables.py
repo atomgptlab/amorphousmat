@@ -65,7 +65,7 @@ with open(os.path.join(T, "tab_repro.tex"), "w") as fh:
             ms(two) if two else "--",
             ms(g[("npt_rt", key)]) if ("npt_rt", key) in g else "--",
             ms(g[("npt_anneal", key)]) if ("npt_anneal", key) in g else "--",
-            r["rho_exp"].replace(" (films)", "$^a$"),
+            r["rho_exp"].replace(" (films)", "$^a$").replace(" (lit.)", "$^a$"),
         ]
         fh.write(" & ".join(cells) + " \\\\\n")
 

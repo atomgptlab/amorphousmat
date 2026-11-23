@@ -1,7 +1,7 @@
 formula,jid,natoms,rho_crystal,rho_twostep,rho_npt_rt,rho_npt_anneal,rho_exp
 Si,JVASP-1002,64,2.250,2.238,2.238,2.396,2.287
-SiC,JVASP-8118,72,3.151,2.860,2.819,2.833,2.83--2.99 (films)
-AlN,JVASP-39,72,3.195,3.078,3.078,3.212,2.8--3.0 (films)
+SiC,JVASP-8118,72,3.151,2.860,2.819,2.833,2.80--2.99 (lit.)
+AlN,JVASP-39,72,3.195,3.078,3.078,3.212,2.65--2.90 (lit.)
 SiO2,JVASP-41,72,2.602,2.469,2.469,2.470,2.20
 GaAs,JVASP-1174,64,5.102,5.229,pending,pending,--
 ZnO,JVASP-1195,72,5.520,5.441,5.482,5.298,--
