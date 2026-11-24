@@ -18,12 +18,24 @@
 | `data/*_stats.json` | Summary numbers quoted in the text (written by the figure scripts) |
 | `data/exp_structure.csv` | Experimental structure from the literature (bond lengths, CNs, angles, Qn, N4, ring fractions, densities), one value per row with DOI and evidence; `flags` marks abstract-only, secondary, approximate and off-composition values; `checked` is for manual verification |
 | `data/exp_structure_audit.md` | Independent check of 20 rows of `exp_structure.csv` against the sources, with quotes |
+| `data/exp_structure_audit2.csv` | Check of the other 118 rows of `exp_structure.csv` against the sources, with quotes and locations (109 verified, 6 partial, 1 secondary, 1 abstract only, 1 not accessible); the verdicts are in the `checked` column of `exp_structure.csv` |
 | `data/exp_structure_leads.md` | Sources found but not yet read, to fill gaps in `exp_structure.csv` |
 | `data/structure_metrics.csv.gz` | `glass_structure.py` output for the 46 relaxed DFT SciGlass glasses and 351 ALIGNN-FF (MatPES-PBE) glasses (cluster bundle of 2026-11-23) |
 | `data/structure_vs_exp.csv` | `compare_exp.py` output: each experimental value next to the DFT and ALIGNN-FF value under the matching definition |
 | `scripts/glass_structure.py` | Structural metrics computed directly from glass structures (pair bond lengths and CNs, angles, Qn, N4, rings, homopolar bonds) |
-| `scripts/cluster_collect.sh` | Run on the cluster (read-only): run status, step-capped relaxation check, refreshed DFT tables, and a small bundle of structures and results to copy back |
+| `scripts/cluster_collect.sh` | Run on the cluster (read-only), with `dft_tables.py` and `sciglass_tg_records.py` copied next to it: run status, step-capped relaxation check, MD start temperature of each finished relaxation, refreshed DFT tables with SciGlass Tg, the Tg records, and a small bundle of structures and results to copy back |
+| `scripts/sciglass_tg_records.py` | Exports every SciGlass Tg record behind the Tg column of `dft_tables.py` (same filters and composition key) and checks it against `sciglass_dft.csv` |
+| `scripts/cluster_jobcheck.sh` | Run on the cluster (read-only): what follow-up jobs need (partitions, VASP access, Python environments and ALIGNN-FF weights, runs in progress) |
+| `scripts/jobs/aff_followup.sh` | Prepares the ALIGNN-FF follow-up jobs on the cluster (model check, continued relaxations, extra seeds and cell sizes); `bash ~/amorph_jobs/aff/submit.sh` submits them |
+| `scripts/jobs/aff_relax_runs.sh` | Prepares, in `~/amorph_jobs/aff`, the continuation of the extra seed and cell-size relaxations that stopped at 1000 steps (one output folder per run); `sbatch ~/amorph_jobs/aff/relax_runs.sbatch` submits it |
+| `scripts/aff_check_model.py` | Checks that an ALIGNN-FF model reproduces the published glass energies (`epot_relaxed`) |
+| `scripts/jobs/aff_smooth_test.sh` | Prepares a cluster test of whether the hard 3.5 A three-body cutoff stops ALIGNN-FF relaxations from converging (AFF-r2SCAN vs the smooth_messages model, plus a force diagnostic) |
+| `scripts/aff_cutoff_diag.py` | Checks whether the largest ALIGNN-FF forces sit on atoms with a pair at the model's cutoffs |
+| `scripts/analyze_aff_followup.py` | Results of the ALIGNN-FF follow-up jobs: continued relaxations (convergence, density change, change over the last 500 steps), the paper's ALIGNN-FF density statistics recomputed with `plot_parity.py` (published, continued, with O9P2Te2), seed spread and the As2Se3 size series (as run and continued) |
+| `scripts/analyze_smooth_test.py` | Results of the three-body-cutoff test: force diagnostic, hard vs smooth relaxations, pile-up of pair distances at the cutoffs |
+| `scripts/aff_relax_more.py` | Continues an ALIGNN-FF relaxation that stopped at the step limit and logs the density |
 | `scripts/compare_exp.py` | Joins `glass_structure.py` output with `data/exp_structure.csv`, matching each experimental definition (peak vs mean, integration range, spread vs mean angle) |
+| `scripts/summarize_exp.py` | Headline numbers of the structure-vs-experiment comparison (bond lengths, coordination numbers, Qn, TeO2), with every unflagged value and with verified values only; DFT limited to the paper's glasses: `python3 scripts/summarize_exp.py data/structure_vs_exp.csv data/exp_structure.csv data/struct_dft_aff.json` |
 | `figures/fig1_workflow.*` | Fig. 1, workflow (`scripts/fig1_workflow.py`) |
 | `figures/parity_density.*` | Fig. 2, DFT and ALIGNN-FF vs experiment density (`scripts/plot_parity.py`) |
 | `figures/fig3_structure.*` | Fig. 3, DFT vs ALIGNN-FF local structure (`scripts/fig3_structure.py`) |
@@ -38,7 +50,9 @@
 
 Update tables:
 1. On the machine with the runs: `python3 scripts/dft_tables.py <outdir>` (run from the
-   run folder root) to refresh `sciglass_dft.csv`, `sciglass_stats.json`.
+   run folder root) to refresh `sciglass_dft.csv`, `sciglass_stats.json`. On atomgptlab,
+   `scripts/cluster_collect.sh` does this without writing in the run folder and puts the
+   output in `amorph_check/tables/` of its bundle.
 2. Copy the CSV/JSON into `data/`, then `python3 scripts/make_tables.py`.
 3. Figures (need matplotlib, numpy, ase): `python3 scripts/plot_parity.py`, then
    `scripts/fig3_structure.py`, `fig4_database.py`, `fig5_generative.py`,

@@ -7,7 +7,9 @@ fixed cell; then FIRE + FrechetCellFilter, fmax 0.05 eV/A, <=1000 steps.
 
 tasks file: JSON lines {"id": str, "atoms": <jarvis Atoms dict>, ...}
 usage: python aff_mq.py --tasks tasks.jsonl --index 17 --seed 0
-       --model <model dir> --outdir runs [--device cpu]
+       --model <model dir> --outdir runs [--device cpu] [--dims 1,3,2]
+--dims sets the supercell of the conventional cell instead (size tests); the
+folder is then <id>_<a>x<b>x<c>_s<seed>, and --max-atoms may need raising.
 Writes <outdir>/<id>_s<seed>/{POSCAR_start,POSCAR_quench,POSCAR_relaxed,
 md.log,relax.log,result.json}. Skips tasks with an existing result.json.
 """
@@ -68,10 +70,12 @@ def main():
     p.add_argument("--fmax", type=float, default=0.05)
     p.add_argument("--relax-steps", type=int, default=1000)
     p.add_argument("--max-atoms", type=int, default=400)
+    p.add_argument("--dims", default=None)
     a = p.parse_args()
 
     task = get_line(a.tasks, a.index)
-    out = os.path.join(a.outdir, f"{task['id']}_s{a.seed}")
+    tag = "_" + a.dims.replace(",", "x") if a.dims else ""
+    out = os.path.join(a.outdir, f"{task['id']}{tag}_s{a.seed}")
     if os.path.exists(os.path.join(out, "result.json")):
         return
     os.makedirs(out, exist_ok=True)
@@ -96,6 +100,9 @@ def main():
     info.update(seed=a.seed, model=os.path.basename(a.model.rstrip("/")))
     xtal = Atoms.from_dict(task["atoms"]).get_conventional_atoms
     dims, n = supercell(xtal)
+    if a.dims:
+        dims = [int(x) for x in a.dims.split(",")]
+        n = xtal.num_atoms * dims[0] * dims[1] * dims[2]
     info.update(supercell=dims, natoms=n, rho_crystal=xtal.density)
     if n > a.max_atoms:
         info["status"] = "skipped_too_large"
