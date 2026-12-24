@@ -39,7 +39,9 @@ the density itself. On a CPU one 72-atom glass takes about 6 min.
 | 5 | [`5_inference`](5_inference) | Generate glasses with the released checkpoint |
 | 6 | [`6_analysis`](6_analysis) | Figures and tables of the paper from `data/` |
 
-`data/` holds the result tables the figures are made from, `figures/` the
+`data/` holds the result tables the figures are made from and, in
+`data/structures/benchmark110/`, the initial and final DFT and ALIGNN-FF
+structures of the 110 benchmark glasses; `figures/` holds the
 figures they produce. Every figure can be remade without any simulation:
 
 ```bash
