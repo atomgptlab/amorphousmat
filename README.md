@@ -76,6 +76,8 @@ done
 
 ## Data and licences
 
+Code: [Apache License 2.0](LICENSE).
+
 SciGlass data: © EPAM Systems, [Open Database License (ODbL)
 v1.0](https://opendatacommons.org/licenses/odbl/1-0/), from
 <https://github.com/epam/SciGlass> (CSV conversion:
