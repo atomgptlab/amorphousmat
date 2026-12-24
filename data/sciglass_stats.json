@@ -1,0 +1,16 @@
+{
+ "n": 110,
+ "mae_pct": 6.0,
+ "median_ae_pct": 4.2,
+ "mean_signed_pct": 4.7,
+ "within5": 65,
+ "within2": 28,
+ "n_over": 85,
+ "n_hit_300": 47,
+ "r": 0.982,
+ "n_all": 160,
+ "mae_all_pct": 8.1,
+ "median_ae_all_pct": 4.8,
+ "n_runs": 351,
+ "n_md_done": 229
+}

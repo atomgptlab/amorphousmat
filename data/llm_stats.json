@@ -1,0 +1,82 @@
+{
+ "AmorphGPT": {
+  "n": 704,
+  "parse_rate": 0.9928977272727273,
+  "comp_match": 0.6491477272727273,
+  "rho_median_ae_pct": 11.71068158823083,
+  "rho_within10": 0.43490701001430615,
+  "rdf_cos_median": 0.20367482122127578,
+  "dmin_lt1": 0.13590844062947066,
+  "base": "Qwen3-4B",
+  "prompt": "formula + density",
+  "grid_gt_half": 0.949671772428884,
+  "ccrmsd": {
+   "n": 698,
+   "ccrmsd": 1.5088619020617218,
+   "median": 0.9801523122324226
+  }
+ },
+ "AmorphGPT-X (Qwen)": {
+  "n": 704,
+  "parse_rate": 0.9943181818181818,
+  "comp_match": 0.4034090909090909,
+  "rho_median_ae_pct": 16.417095838819574,
+  "rho_within10": 0.3585714285714286,
+  "rdf_cos_median": 0.2134496465620945,
+  "dmin_lt1": 0.4185714285714286,
+  "base": "Qwen3-4B",
+  "prompt": "crystal + supercell",
+  "grid_gt_half": 0.9612676056338029,
+  "ccrmsd": {
+   "n": 700,
+   "ccrmsd": 1.5312330105109078,
+   "median": 1.0584995382040545
+  }
+ },
+ "AmorphGPT-X (Mistral)": {
+  "n": 704,
+  "parse_rate": 1.0,
+  "comp_match": 0.6363636363636364,
+  "rho_median_ae_pct": 7.934618375010743,
+  "rho_within10": 0.5838068181818182,
+  "rdf_cos_median": 0.2608147499267376,
+  "dmin_lt1": 0.23295454545454544,
+  "base": "Mistral-7B",
+  "prompt": "crystal + supercell",
+  "grid_gt_half": 0.9464285714285714,
+  "ccrmsd": {
+   "n": 703,
+   "ccrmsd": 1.2452971503751533,
+   "median": 0.7805999305846005
+  }
+ },
+ "ALIGNN-CSP": {
+  "n": 704,
+  "parse_rate": 1.0,
+  "comp_match": 1.0,
+  "rdf_cos_median": 0.9461064473716941,
+  "rho_median_ae_pct": 2.755744422602846,
+  "dmin_lt1": 0.014204545454545454,
+  "base": "ALIGNN (3.8M)",
+  "prompt": "composition + density",
+  "grid_gt_half": 0.0,
+  "ccrmsd": {
+   "n": 703,
+   "ccrmsd": 0.3295007348035555,
+   "median": 0.12438962366518158
+  }
+ },
+ "ccrmsd_baselines": {
+  "Random other glass": {
+   "n": 703,
+   "ccrmsd": 2.4098180611352435,
+   "median": 1.1149582327728442
+  },
+  "Random positions": {
+   "n": 703,
+   "ccrmsd": 1.0390029610327047,
+   "median": 1.00578978112729
+  }
+ },
+ "reference_grid_gt_half": 0.008522727272727272
+}

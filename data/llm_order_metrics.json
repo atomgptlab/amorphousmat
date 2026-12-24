@@ -1,0 +1,42 @@
+{
+ "reference": {
+  "n": 704,
+  "grid_median": 0.23333333333333334,
+  "frac_grid_gt_0p5": 0.008522727272727272,
+  "cos_xtal_median": 0.4160460008408298,
+  "frac_cos_xtal_gt_0p8": 0.043795620437956206,
+  "cos_ref_median": 0.9999999999999198
+ },
+ "ALIGNN-CSP": {
+  "n": 704,
+  "grid_median": 0.24074074074074073,
+  "frac_grid_gt_0p5": 0.0,
+  "cos_xtal_median": 0.4086177639738731,
+  "frac_cos_xtal_gt_0p8": 0.029197080291970802,
+  "cos_ref_median": 0.9463056712634452
+ },
+ "AmorphGPT": {
+  "n": 457,
+  "grid_median": 1.0,
+  "frac_grid_gt_0p5": 0.949671772428884,
+  "cos_xtal_median": 0.07542729538628656,
+  "frac_cos_xtal_gt_0p8": 0.0,
+  "cos_ref_median": 0.20367482122127573
+ },
+ "AmorphGPT-X (Qwen)": {
+  "n": 284,
+  "grid_median": 1.0,
+  "frac_grid_gt_0p5": 0.9612676056338029,
+  "cos_xtal_median": 0.07084127908450805,
+  "frac_cos_xtal_gt_0p8": 0.007692307692307693,
+  "cos_ref_median": 0.21344964656209447
+ },
+ "AmorphGPT-X (Mistral)": {
+  "n": 448,
+  "grid_median": 1.0,
+  "frac_grid_gt_0p5": 0.9464285714285714,
+  "cos_xtal_median": 0.12129722862214096,
+  "frac_cos_xtal_gt_0p8": 0.0,
+  "cos_ref_median": 0.2608147499267376
+ }
+}

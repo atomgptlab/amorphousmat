@@ -1,0 +1,8 @@
+{
+ "n_glasses": 128,
+ "n_species": 365,
+ "cn_mae": 0.21071422858808703,
+ "rfac_aff_median": 0.1408951882790052,
+ "rfac_crystal_median": 0.4585931788735263,
+ "cos_aff_median": 0.9905214818886748
+}
