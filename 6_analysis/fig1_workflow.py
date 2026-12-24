@@ -192,8 +192,6 @@ def main():
         [
             ("same protocol, ML force field", False),
             (f"{n_db:,} glasses" if n_db else "database", True),
-            (f"{n_aff_sg} SciGlass checks", False),
-            ("g(r), CN match DFT", False),
         ],
         q="Q2 · Q3",
     )
@@ -211,15 +209,6 @@ def main():
             (
                 f"~{t1[1]['t_s']:.0f} s per glass" if 1 in t1 else "seconds",
                 True,
-            ),
-            (
-                (
-                    f"ccRMSD {cc_csp:.2f} vs "
-                    f"{min(cc_llm):.2f}–{max(cc_llm):.2f} Å"
-                    if cc_csp and cc_llm
-                    else ""
-                ),
-                False,
             ),
         ],
         q="Q4",
@@ -292,7 +281,7 @@ def main():
             ax.text(
                 0.5,
                 yy - 0.02,
-                f"{r:.2f} g cm$^{{-3}}$ ({(r / rexp - 1) * 100:+.1f}%){extra}",
+                f"{r:.2f} g cm$^{{-3}}$ ({r - rexp:+.2f} vs SciGlass){extra}",
                 ha="center",
                 va="top",
                 fontsize=6.6,
