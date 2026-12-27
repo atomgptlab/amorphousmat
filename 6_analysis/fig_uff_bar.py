@@ -1,7 +1,7 @@
 """Bar chart: glass-density MAE vs SciGlass for universal MLFFs, ALIGNN-FF,
 DFT and the parent-crystal baseline on the 110 benchmark glasses, sorted
 by decreasing MAE. Every model with all 110 glasses finished is shown.
-Input: data/uff_summary.csv (multiple_uff_bench/collect.py).
+Input: data/uff_summary.csv, MAE in g/cm3 (multiple_uff_bench/collect.py).
 Output: figures/fig_uff_bar.{pdf,png}
 """
 
@@ -37,7 +37,7 @@ NAME = {
     "grace-1l-oam": "GRACE-1L-OAM",
     "uma-s-1p2p1": "UMA-S 1.2.1",
     "uma-m-1p1": "UMA-M 1.1",
-    "dft-pbe": "DFT (PBE AIMD)",
+    "dft-pbe": "DFT (OptB88vdW)",
     "parent-crystal": "Parent crystal",
 }
 
@@ -59,11 +59,11 @@ S = [
     for s in csv.DictReader(open(os.path.join(DATA, "uff_summary.csv")))
     if s["model"] in NAME and int(s["n_done"]) >= MIN
 ]
-S.sort(key=lambda s: -float(s["mae_pct"]))  # decreasing MAE, top to bottom
+S.sort(key=lambda s: -float(s["mae_gcc"]))  # decreasing MAE, top to bottom
 n = len(S)
 fig, ax = plt.subplots(figsize=(3.6, 0.2 * n + 1.4))
 y = range(n)[::-1]
-mae = [float(s["mae_pct"]) for s in S]
+mae = [float(s["mae_gcc"]) for s in S]
 ax.barh(
     list(y),
     mae,
@@ -74,9 +74,9 @@ ax.barh(
 )
 for yi, s, v in zip(y, S, mae):
     ax.text(
-        v + 0.12,
+        v + 0.004,
         yi,
-        f"{v:.1f}",
+        f"{v:.3f}",
         va="center",
         fontsize=6.8,
         color=INK if s["model"] == "alignn-ff-matpes-pbe" else MUTED,
@@ -87,8 +87,8 @@ for t, s in zip(ax.get_yticklabels(), S):
     if s["model"] == "alignn-ff-matpes-pbe":
         t.set_fontweight("bold")
         t.set_color(INK)
-ax.set_xlabel("Density MAE vs SciGlass (%)")
-ax.set_xlim(0, max(mae) * 1.12)
+ax.set_xlabel(r"Density MAE vs SciGlass (g cm$^{-3}$)")
+ax.set_xlim(0, max(mae) * 1.15)
 ax.set_ylim(-0.6, n - 0.4)
 clean(ax)
 ax.grid(axis="y", visible=False)
@@ -115,4 +115,4 @@ ax.legend(
 fig.tight_layout()
 for ext in ("pdf", "png"):
     fig.savefig(os.path.join(FIG, f"fig_uff_bar.{ext}"))
-print(f"{n} bars; best {NAME[S[-1]['model']]} {mae[-1]:.2f}%")
+print(f"{n} bars; best {NAME[S[-1]['model']]} {mae[-1]:.3f} g/cm3")

@@ -5,7 +5,7 @@ Reads data/sciglass_dft.csv, data/aff_sciglass.csv, data/uff_sciglass_bench.csv
 and data/uff_gpu_hours_bench.csv (universal MLFF densities and GPU-hours on the
 same glasses, from multiple_uff_bench/collect.py and gpu_hours.py on the
 cluster); writes figures/parity_density.{pdf,png} and data/density_stats.json
-(incl. MAE of every MLFF, none excluded).
+(incl. MAE of every MLFF).
 """
 
 import csv
@@ -234,7 +234,6 @@ UFF_NAME = {
     "uma-s-1p2p1": "UMA-S 1.2.1",
     "uma-m-1p1": "UMA-M 1.1",
 }
-UFF_EXCLUDE = set()
 
 
 def mlff_mae():
@@ -292,7 +291,7 @@ def mlff_bars(ax, mae, gh, n):
             "crystal": "Parent crystal",
         },
     )
-    ms = sorted((m for m in mae if m not in UFF_EXCLUDE), key=lambda m: mae[m])
+    ms = sorted(mae, key=lambda m: mae[m])
     y = np.arange(len(ms))[::-1]
     v = [mae[m] for m in ms]
     cmap = LinearSegmentedColormap.from_list("gpuh", SEQ[1:])
@@ -328,7 +327,7 @@ def mlff_bars(ax, mae, gh, n):
     sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
     cax = ax.inset_axes([0.64, 0.62, 0.33, 0.03])
     cb = plt.colorbar(sm, cax=cax, orientation="horizontal")
-    ticks = [t for t in (1, 2, 5, 10, 20, 50) if norm.vmin <= t <= norm.vmax]
+    ticks = [t for t in (1, 3, 10, 30, 100) if norm.vmin <= t <= norm.vmax]
     cb.set_ticks(ticks)
     cb.set_ticklabels([str(t) for t in ticks])
     cb.minorticks_off()
@@ -375,7 +374,6 @@ def main():
             mlff_mae_gcc_all={k: round(x, 3) for k, x in mae.items()},
             mlff_mae_pct_all={k: round(x, 2) for k, x in mae_pct.items()},
             mlff_gpu_hours={k: round(x, 2) for k, x in gh.items()},
-            mlff_excluded_from_panel_d=sorted(UFF_EXCLUDE),
         ),
         open(os.path.join(DATA, "density_stats.json"), "w"),
         indent=1,
